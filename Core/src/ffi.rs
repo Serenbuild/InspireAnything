@@ -59,7 +59,9 @@ pub unsafe extern "C" fn insp_lang_label(lang: u8, out: *mut u8, cap: usize) -> 
 pub unsafe extern "C" fn insp_open(p: *const u8, n: usize, kind: i32, lang: u8, crlf: *mut u8) -> *mut Editor {
     let bytes = if n == 0 { &[][..] } else { std::slice::from_raw_parts(p, n) };
     let Ok(s) = std::str::from_utf8(bytes) else { return std::ptr::null_mut() };
-    let has = s.contains("\r\n");
+    // 只有全篇都是 CRLF 才统一处理；混用换行的文件原样保留，免得一保存就改动全文
+    let pairs = s.matches("\r\n").count();
+    let has = pairs > 0 && pairs == s.bytes().filter(|b| *b == 10).count();
     *crlf = has as u8;
     let mut text: Vec<u16> = Vec::with_capacity(n);
     if has { text.extend(s.replace("\r\n", "\n").encode_utf16()) } else { text.extend(s.encode_utf16()) }
