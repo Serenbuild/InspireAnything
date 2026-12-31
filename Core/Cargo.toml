@@ -1,0 +1,17 @@
+[package]
+name = "inspire_core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+# 有意留空：核心只用标准库，不引入任何第三方 crate。
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
