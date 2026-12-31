@@ -217,6 +217,213 @@ enum SelfTest {
         check(worst < 1, "滚动跳动 \(worst)")
         shot(w, "6-滚动")
     }
+    static func spin(_ s: Double = 0.3) { RunLoop.main.run(until: Date(timeIntervalSinceNow: s)) }
+
+    /// 文稿读写：编码、换行、冲突、权限。
+    static func files(_ tmp: URL) {
+        let fm = FileManager.default, root = Prefs.library
+        try! fm.createDirectory(at: root, withIntermediateDirectories: true)
+        func file(_ n: String, _ d: Data) -> URL { let u = root.appendingPathComponent(n); try! d.write(to: u); return u }
+        func add(_ doc: Document, _ s: String) { let n = doc.text.length; doc.text.replace(n, n, s) }
+        // 各种编码与换行：改一处，其余字节原样
+        let cases: [(String, Data, Data)] = [
+            ("crlf.md", Data("甲\r\n乙\r\n".utf8), Data("甲\r\n乙\r\n丙\r\n".utf8)),
+            ("mixed.md", Data("a\r\nb\nc\n".utf8), Data("a\r\nb\nc\n丙\n".utf8)),
+            ("bom.md", Data([0xef, 0xbb, 0xbf]) + Data("甲\n".utf8), Data([0xef, 0xbb, 0xbf]) + Data("甲\n丙\n".utf8)),
+            ("gbk.txt", "中文内容\n".data(using: Document.gb)!, "中文内容\n丙\n".data(using: Document.gb)!),
+            ("u16.txt", Data([0xff, 0xfe]) + "甲\n".data(using: .utf16LittleEndian)!, Data([0xff, 0xfe]) + "甲\n丙\n".data(using: .utf16LittleEndian)!),
+            ("empty.md", Data(), Data("丙\n".utf8)),
+        ]
+        for (n, before, after) in cases {
+            let u = file(n, before), d = try! Document(u)
+            same(try! d.save(), .clean, "\(n) 没改动不写盘")
+            add(d, "丙\n")
+            same(try! d.save(), .saved, "\(n) 保存")
+            same(try! Data(contentsOf: u), after, "\(n) 字节一致")
+        }
+        check((try? Document(file("x.md", Data([0, 1, 2, 0, 255])))) == nil, "二进制文件应拒绝打开")
+        // 保留权限和扩展属性，符号链接写到真身
+        let p = file("perm.md", Data("x".utf8))
+        try! fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: p.path)
+        setxattr(p.path, "com.test.tag", "红", 3, 0, 0)
+        let link = root.appendingPathComponent("link.md")
+        try! fm.createSymbolicLink(at: link, withDestinationURL: p)
+        let d = try! Document(link)
+        add(d, "y")
+        _ = try! d.save()
+        same(try! String(contentsOf: p, encoding: .utf8), "xy", "经符号链接保存到真身")
+        same((try! fm.attributesOfItem(atPath: p.path)[.posixPermissions] as! NSNumber).intValue, 0o600, "权限保留")
+        check(getxattr(p.path, "com.test.tag", nil, 0, 0, 0) == 3, "扩展属性保留")
+        check((try? fm.destinationOfSymbolicLink(atPath: link.path)) != nil, "符号链接仍是链接")
+        // 冲突：别处改过就不覆盖
+        let c = file("conflict.md", Data("原文".utf8)), mine = try! Document(c)
+        add(mine, "我的")
+        try! Data("别人的修改".utf8).write(to: c)
+        same(try! mine.save(), .conflict, "发现冲突")
+        same(try! String(contentsOf: c, encoding: .utf8), "别人的修改", "冲突时不覆盖")
+        let copy = try! mine.saveCopy()
+        same(try! String(contentsOf: copy, encoding: .utf8), "原文我的", "我的副本")
+        // 只是修改时间变了，不算冲突
+        let t = file("touch.md", Data("原文".utf8)), td = try! Document(t)
+        add(td, "新")
+        try! fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: 60)], ofItemAtPath: t.path)
+        same(try! td.save(), .saved, "内容没变就不算冲突")
+        // 只读文件夹：报错且原文件完好
+        let ro = root.appendingPathComponent("只读", isDirectory: true)
+        try! fm.createDirectory(at: ro, withIntermediateDirectories: true)
+        let r = ro.appendingPathComponent("a.md")
+        try! Data("原文".utf8).write(to: r)
+        let rd = try! Document(r)
+        try! fm.setAttributes([.posixPermissions: 0o500], ofItemAtPath: ro.path)
+        add(rd, "新")
+        check((try? rd.save()) == nil && rd.dirty, "写不进去应报错并保持未保存状态")
+        try! fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: ro.path)
+        same(try! String(contentsOf: r, encoding: .utf8), "原文", "保存失败时原文件完好")
+        same(try! rd.save(), .saved, "恢复权限后可以保存")
+        // 改名与重名
+        let a = file("a.md", Data("a".utf8)); _ = file("b.md", Data("b".utf8))
+        check((try? Library.rename(a, "b")) == nil, "重名时不覆盖")
+        same(try! Library.rename(a, "v1.2 计划/草稿").lastPathComponent, "v1.2 计划／草稿.md", "改名保留扩展名并处理斜线")
+        same(Library.free(root, "b", "md").lastPathComponent, "b 2.md", "自动避开重名")
+        // 手帐
+        let day = Date(timeIntervalSince1970: 1_798_700_000)
+        let j = try! Library.ensureToday(day), jd = try! Document(j)
+        Library.append("第一条", to: jd, day)
+        Library.append("- 第二条\n", to: jd, day)
+        let body = jd.text.string
+        check(body.hasPrefix("# ") && body.components(separatedBy: "### ").count == 3 && body.hasSuffix("\n\n- 第二条\n") && !body.contains("\n\n\n"), "手帐格式 \(body.debugDescription)")
+        try! fm.removeItem(at: root)
+    }
+
+    /// 主窗口、查找、速记、设置。
+    static func shell(_ tmp: URL) {
+        let fm = FileManager.default, root = Prefs.library
+        func put(_ p: String, _ s: String) { try! Document.write(Data(s.utf8), to: root.appendingPathComponent(p)) }
+        put("写给安静的下午.md", sample); put("读书/长安的荔枝.md", "# 长安的荔枝\n\n里面有灵感。\n"); put("读书/夜航西飞.md", "飞行与灵感\n")
+        put("项目/速记窗交互.md", "# 交互\n"); put("项目/parser.swift", "let a = 1\n"); put("旅行清单.md", "- [ ] 相机\n"); put("手帐/2026-12-29.md", "# 旧\n"); put("手帐/2026-12-30.md", "# 旧\n")
+        let d = Desk(visible: false)
+        App.shared.adopt(d)
+        d.window.setContentSize(CGSize(width: 1080, height: 720))
+        d.editor.forceCaret = true
+        spin()
+        shot(d.window, "10-空白")
+        let u = root.appendingPathComponent("写给安静的下午.md")
+        d.open(u)
+        same(d.editor.text.string, sample, "打开文稿")
+        d.editor.text.select(12, 12); d.editor.refresh()
+        spin()
+        shot(d.window, "11-主窗口")
+        // 自动保存
+        type(d.editor, "很")
+        spin(1.2)
+        check(try! String(contentsOf: u, encoding: .utf8).contains("很"), "自动保存")
+        // 切换文稿后撤销记录还在
+        d.open(root.appendingPathComponent("旅行清单.md")); d.open(u)
+        d.editor.undo(nil)
+        same(d.editor.text.string, sample, "切回来还能撤销")
+        // 外部改动：没有未保存内容时自动更新
+        d.store()
+        try! Data("外部新内容".utf8).write(to: u)
+        d.outside()
+        same(d.editor.text.string, "外部新内容", "外部改动自动载入")
+        // 冲突：两份都留
+        var asked = 0
+        answer = { _ in asked += 1; return 0 }
+        type(d.editor, "我")
+        try! Data("又被改了".utf8).write(to: u)
+        check(!d.store(), "冲突时不算保存成功")
+        same(asked, 1, "冲突询问一次")
+        same(d.editor.text.string, "又被改了", "载入磁盘版本")
+        let copies = try! fm.contentsOfDirectory(atPath: root.path).filter { $0.contains("副本") }
+        same(copies.count, 1, "留下我的副本")
+        same(try! String(contentsOf: root.appendingPathComponent(copies.first ?? "?"), encoding: .utf8), "外部新内容我", "副本内容完整")
+        answer = nil
+        // 改名后继续写到新位置
+        let moved = try! Library.rename(u, "改过名")
+        d.relocated(u, moved)
+        type(d.editor, "续"); d.store()
+        check(try! String(contentsOf: moved, encoding: .utf8).contains("续") && !fm.fileExists(atPath: u.path), "改名后写到新文件")
+        // 查找替换
+        put("查找.md", "灵感一，灵感二\n灵感三\n")
+        d.open(root.appendingPathComponent("查找.md"))
+        d.showFind(replace: true)
+        d.find.query.stringValue = "灵感"; d.find.search(jump: true)
+        d.find.swap.stringValue = "想法"
+        shot(d.window, "12-查找替换")
+        d.find.replaceOne()
+        same(d.editor.text.string, "想法一，灵感二\n灵感三\n", "替换一处")
+        d.find.replaceAll()
+        same(d.editor.text.string, "想法一，想法二\n想法三\n", "全部替换")
+        d.editor.undo(nil)
+        same(d.editor.text.string, "想法一，灵感二\n灵感三\n", "全部替换一次撤销")
+        d.find.close(); d.store()
+        // 快速打开与全文搜索
+        func results() -> Palette { d.window.contentView!.subviews.compactMap { $0 as? Palette }.first! }
+        d.palette(full: false)
+        shot(d.window, "13-快速打开")
+        check(results().items.count >= 7, "快速打开列出文稿")
+        results().full = true
+        let f = results().subviews.compactMap { $0 as? Field }.first!
+        f.stringValue = "灵感"; results().search()
+        spin(0.4)
+        shot(d.window, "14-全文搜索")
+        same(Set(results().items.map(\.detail)), ["读书/长安的荔枝", "读书/夜航西飞", "查找"], "全文搜索")
+        results().choose()
+        let hit = d.editor.selectedRange()
+        same(d.editor.text.string(hit.location, NSMaxRange(hit)), "灵感", "跳到命中处并选中")
+        // 速记
+        let c = App.shared.capture
+        c.editor.forceCaret = true
+        type(c.editor, "路上想到的："); c.editor.run(Int(KNewline)); type(c.editor, "- **轻**一点"); 
+        c.keep()
+        same(try! String(contentsOf: Capture.draft, encoding: .utf8), "路上想到的：\n- **轻**一点", "草稿落盘")
+        shot(c.panel, "15-速记")
+        c.commit()
+        let today = Library.today()
+        check(try! String(contentsOf: today, encoding: .utf8).hasSuffix("路上想到的：\n- **轻**一点\n"), "收进手帐")
+        check(c.editor.text.length == 0 && !fm.fileExists(atPath: Capture.draft.path), "收好后清空草稿")
+        d.openToday()
+        d.editor.text.select(0, 0); type(d.editor, "头")
+        type(c.editor, "第二条"); c.commit()
+        let s = try! String(contentsOf: today, encoding: .utf8)
+        check(s.hasPrefix("头") && s.hasSuffix("第二条\n") && d.editor.text.string == s, "手帐开着时也接在后面")
+        same(d.editor.text.main.head, 1, "光标不受影响")
+        // 手帐文件夹写不进去：内容留在窗里
+        try! fm.setAttributes([.posixPermissions: 0o500], ofItemAtPath: today.deletingLastPathComponent().path)
+        d.open(moved)
+        type(c.editor, "不能丢"); c.commit()
+        same(c.editor.text.string, "不能丢", "写入失败时内容还在")
+        try! fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: today.deletingLastPathComponent().path)
+        spin()
+        for s in Skin.allCases {
+            Theme.skin = s
+            shot(d.window, "16-主窗口-\(s.rawValue)")
+        }
+        Theme.skin = .rose
+        let set = Settings()
+        shot(set.window, "17-设置")
+        Language.forced = false
+        NotificationCenter.default.post(name: Language.changed, object: nil)
+        shot(d.window, "18-英文"); shot(set.window, "19-设置英文"); shot(c.panel, "20-速记英文")
+        Language.forced = true
+        NotificationCenter.default.post(name: Language.changed, object: nil)
+        check(Library.list(root).contains { $0.path.hasSuffix(today.lastPathComponent) }, "手帐出现在目录里")
+        App.shared.adopt(nil)
+        // 主窗口关掉后要整个释放，常驻时才轻
+        weak var gone: Desk?, view: EditorView?
+        autoreleasepool {
+            let e = Desk(visible: false)
+            gone = e; view = e.editor
+            e.open(moved)
+            type(e.editor, "x")
+            e.showFind(replace: true); e.find.close()
+            e.palette(full: true); e.closePalette()
+            spin(1)
+        }
+        autoreleasepool { spin() }
+        check(gone == nil, "关掉主窗口后应当释放")
+        check(view == nil, "编辑器应当释放")
+    }
     static func speed() {
         func ms(_ n: Int, _ f: () -> Void) -> Double { let t = CFAbsoluteTimeGetCurrent(); for _ in 0..<n { f() }; return (CFAbsoluteTimeGetCurrent() - t) * 1000 / Double(n) }
         let unit = sample + "\n\n", big = String(repeating: unit, count: 10_485_760 / unit.utf8.count)
@@ -235,8 +442,14 @@ enum SelfTest {
         app.setActivationPolicy(.prohibited)
         Language.forced = true
         if let i = CommandLine.arguments.firstIndex(of: "--shots"), i + 1 < CommandLine.arguments.count { out = URL(fileURLWithPath: CommandLine.arguments[i + 1]) }
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("inspire-selftest-\(getpid())").resolvingSymlinksInPath()
+        Prefs.library = tmp.appendingPathComponent("文稿库", isDirectory: true)
+        Capture.draft = tmp.appendingPathComponent("draft.md")
         editor()
+        files(tmp)
+        shell(tmp)
         speed()
+        try? FileManager.default.removeItem(at: tmp)
         print(failures == 0 ? "SELF-TEST COMPLETE" : "SELF-TEST FAILED \(failures)")
         exit(failures == 0 ? 0 : 1)
     }
