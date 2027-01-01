@@ -46,7 +46,7 @@ Apple M5, macOS 26.5, 2026-12-31:
 
 | Item | Result |
 |:--|:--|
-| App / DMG | 1.6 MB / 940 KB |
+| App / DMG | 1.8 MB / 1.1 MB |
 | Launch to first window | about 0.22 s |
 | Memory, just launched, menu bar only | about 14 MB |
 | Memory, main window open | 43–49 MB |

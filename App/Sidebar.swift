@@ -74,7 +74,7 @@ final class Sidebar: Plate, NSOutlineViewDataSource, NSOutlineViewDelegate, NSTe
         // 字标：前半正文色，后半强调色
         let logo = CGRect(x: 20, y: 50, width: 26, height: 26)
         Draw.box(logo, ink.accent, 7.5)
-        Mark.draw(logo.insetBy(dx: 2, dy: 2), ink.onAccent, ink.onAccent, flipped: true, weight: 1.15)
+        Mark.draw(logo.insetBy(dx: 1.75, dy: 1.75), ink.onAccent, ink.onAccent, flipped: true, weight: 1.15)
         Draw.text("Inspire", 55, 63, 16.5, ink.text, .bold)
         Draw.text("Anything", 55 + Draw.width("Inspire", 16.5, .bold), 63, 16.5, ink.accent, .bold)
         Draw.text(L("文稿", "NOTES"), 20, 221, 11, ink.quiet, .semibold)

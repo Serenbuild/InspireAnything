@@ -172,16 +172,25 @@ final class Field: NSTextField {
     }
 }
 
-/// 品牌图形：一个光标加一个圆点，合起来是 inspire 的 i。
+/// 品牌图形：手写的 i，一笔写到底，最后落下一点。与 Scripts/Icon.swift 是同一个字形。
 enum Mark {
     static func draw(_ r: CGRect, _ stroke: NSColor, _ dot: NSColor, flipped: Bool, weight: CGFloat = 1) {
-        func y(_ v: CGFloat) -> CGFloat { flipped ? r.minY + r.height * v : r.maxY - r.height * v }
-        let w = r.width * 0.115 * weight, x = r.midX, arm = r.width * 0.15
-        Draw.line([CGPoint(x: x, y: y(0.43)), CGPoint(x: x, y: y(0.84))], stroke, w)
-        Draw.line([CGPoint(x: x - arm, y: y(0.43)), CGPoint(x: x, y: y(0.43))], stroke, w)
-        Draw.line([CGPoint(x: x - arm, y: y(0.84)), CGPoint(x: x + arm, y: y(0.84))], stroke, w)
-        let d = r.width * 0.17 * (weight > 1 ? 1.15 : 1)
-        Draw.box(CGRect(x: x - d / 2, y: y(0.21) - d / 2, width: d, height: d), dot, d / 2)
+        // 字形按 1024 画布、y 向下描述，取中间 784 见方的一块铺满 r
+        let k = r.width / 784
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + (x - 120) * k, y: flipped ? r.minY + (y - 120) * k : r.maxY - (y - 120) * k) }
+        let path = NSBezierPath()
+        path.move(to: p(250, 690))
+        path.curve(to: p(512, 436), controlPoint1: p(370, 660), controlPoint2: p(450, 570))
+        path.curve(to: p(440, 676), controlPoint1: p(480, 530), controlPoint2: p(440, 600))
+        path.curve(to: p(604, 756), controlPoint1: p(440, 760), controlPoint2: p(520, 800))
+        path.curve(to: p(790, 560), controlPoint1: p(690, 712), controlPoint2: p(742, 650))
+        path.lineWidth = 92 * k * weight
+        path.lineCapStyle = .round
+        path.lineJoinStyle = .round
+        stroke.setStroke()
+        path.stroke()
+        let c = p(584, 238), d = 72 * k * (1 + (weight - 1) / 2)
+        Draw.box(CGRect(x: c.x - d, y: c.y - d, width: 2 * d, height: 2 * d), dot, d)
     }
 }
 
