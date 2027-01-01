@@ -249,7 +249,7 @@ enum Library {
 
     | 按键 | 作用 |
     |:--|:--|
-    | ⇧⌘L | 把选区拆到每一行，再按 → 停在各行行末 |
+    | ⇧⌘L | 把选区拆到每一行，光标停在各行行末，按 → 接着写 |
     | ⌘D | 选中下一处相同的词 |
     | ⌃⌘G | 选中全部相同的词 |
     | ⌃⇧↑ / ⌃⇧↓ | 向上或向下加一个光标 |
@@ -282,7 +282,7 @@ enum Library {
 
     | Keys | Action |
     |:--|:--|
-    | ⇧⌘L | Split the selection into lines, then → goes to each line end |
+    | ⇧⌘L | Put a caret at the end of every selected line; press → to keep typing |
     | ⌘D | Select the next match |
     | ⌃⌘G | Select every match |
     | ⌃⇧↑ / ⌃⇧↓ | Add a caret above or below |

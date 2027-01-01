@@ -34,7 +34,7 @@ enum Probe {
         await wait(0.12)
     }
     @MainActor static func shot(_ w: NSWindow, _ name: String) {
-        guard ProcessInfo.processInfo.environment["PROBE_LIGHT"] == nil, let v = w.contentView?.superview, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
+        guard ProcessInfo.processInfo.environment["PROBE_LIGHT"] == nil, ProcessInfo.processInfo.environment["PROBE_NOSHOT"] == nil, let v = w.contentView?.superview, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
         v.cacheDisplay(in: v.bounds, to: r)
         try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "build/shots/probe-\(name).png"))
     }
@@ -54,6 +54,14 @@ enum Probe {
                 for _ in 0..<k { app.showDesk(nil); await wait(0.8); if k == 1 { mb("打开主窗口") }; app.desk?.window.performClose(nil); await wait(0.5) }
                 await wait(2.5); mb(k == 1 ? "关掉主窗口后" : "再开合 5 次后"); await detail()
             }
+            // 上手短片：真的播起来，关掉后内存要回落
+            Film.quiet = true
+            app.film(nil); await wait(4)
+            let g = NSApp.keyWindow?.delegate as? Guide
+            check(g != nil && g!.film.playing && (g!.film.shown ?? 0) > 2.5, "短片在播，画面走到 \(g?.film.shown ?? -1) 秒")
+            mb("短片播放中"); g?.window.performClose(nil)
+            await wait(3); mb("关掉短片后"); await wait(12); mb("再过 12 秒"); await detail()
+            check(app.desk == nil && NSApp.activationPolicy() == .accessory, "关掉短片后只留菜单栏")
             return finish()
         }
         app.showDesk(nil); await wait(1.5)

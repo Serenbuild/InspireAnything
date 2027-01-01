@@ -21,6 +21,7 @@ xcrun swiftc -swift-version 5 -O -whole-module-optimization -target "$ARCH-apple
   -Xlinker -dead_strip "${SOURCES[@]}" Core/target/aarch64-apple-darwin/release/libinspire_core.a -o "$BIN"
 strip -x "$BIN"
 cp build/AppIcon.icns "$APP/Contents/Resources/"
+cp App/Guide.mp4 "$APP/Contents/Resources/Guide.mp4"   # 上手短片，由 film/build.sh 生成
 cp App/Info.plist "$APP/Contents/Info.plist"
 plutil -lint -s "$APP/Contents/Info.plist"
 

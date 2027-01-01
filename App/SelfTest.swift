@@ -407,6 +407,7 @@ enum SelfTest {
         shot(d.window, "18-英文"); shot(set.window, "19-设置英文"); shot(c.panel, "20-速记英文")
         Language.forced = true
         NotificationCenter.default.post(name: Language.changed, object: nil)
+        player()
         check(Library.list(root).contains { $0.path.hasSuffix(today.lastPathComponent) }, "手帐出现在目录里")
         App.shared.adopt(nil)
         // 主窗口关掉后要整个释放，常驻时才轻
@@ -436,6 +437,31 @@ enum SelfTest {
         print(String(format: "10 MB 文档：打开到首屏 %.0f ms；中部逐字输入（含重排与重绘）平均 %.2f ms", open, typing))
         check(typing < 8, "输入耗时超标 \(typing)")
     }
+    /// 上手短片：能播、能跳、看得到画面，窗口关掉后释放。
+    static func player() {
+        let url = URL(fileURLWithPath: "App/Guide.mp4")
+        Film.quiet = true
+        weak var gone: Film?
+        autoreleasepool {
+            var closed = false
+            let g = Guide(Film(url)) { closed = true }!
+            gone = g.film
+            g.window.setFrameOrigin(CGPoint(x: -9000, y: -9000))
+            g.film.seek(to: 42)
+            for _ in 0..<40 where (g.film.shown ?? 0) < 41.9 { spin(0.1); g.film.seek(to: 42) }
+            check(abs((g.film.shown ?? 0) - 42) < 0.1, "短片能跳到指定时刻，得到 \(g.film.shown ?? -1)")
+            check(abs(g.film.length - 86) < 0.2, "短片时长 \(g.film.length)")
+            check(!g.film.playing, "跳转不会自己播放")
+            shot(g.window, "21-上手短片")
+            g.windowWillClose(Notification(name: NSWindow.willCloseNotification))
+            check(closed, "关窗会通知应用")
+            g.window.contentView = nil
+        }
+        autoreleasepool { spin(0.5) }
+        check(gone == nil, "关掉短片窗口后应当释放")
+        check(Film(nil) == nil, "没有片子就不开窗口")
+    }
+
     static func main() -> Never {
         setvbuf(stdout, nil, _IONBF, 0)
         let app = NSApplication.shared

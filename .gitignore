@@ -2,3 +2,7 @@ build/
 dist/
 Core/target/
 .DS_Store
+/film/out/
+/film/events.json
+/film/stills/
+/film/ui/

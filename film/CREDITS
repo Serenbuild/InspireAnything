@@ -1,0 +1,12 @@
+InspireAnything 上手短片《落下一点 / The Dot》
+
+画面、动画：film.js 逐帧绘制；速记窗、主窗口、搜索和换肤都由应用自己的代码渲染（tools/ui.swift）。
+配乐、音效：mix.py 用 numpy 合成，没有使用采样、现成音乐或 AI 生成的音乐。
+片中的文稿、日程、表格和文件名都是虚构的示例。
+
+第三方素材
+- Inter（字体，裁剪成片中用到的字）  Copyright The Inter Project Authors  https://github.com/rsms/inter  SIL Open Font License 1.1，原文见 fonts/Inter-OFL.txt
+- Noto Sans SC（字体，裁剪成片中用到的字）  Copyright Google / Adobe  https://fonts.google.com/noto/specimen/Noto+Sans+SC  SIL Open Font License 1.1，原文见 fonts/NotoSansSC-OFL.txt
+- SF Symbols、苹方与 SF 字体：只随应用界面的渲染图出现（ui/*.png），由 macOS 提供，版权归 Apple。
+
+工具（不随短片分发）：Lemo-Opuscar 的渲染与混流脚本、headless Chrome、FFmpeg、NumPy、SciPy。

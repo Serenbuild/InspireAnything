@@ -82,8 +82,13 @@ pub fn cells(t: &[u16]) -> Vec<(usize, usize)> {
     let mut i = a;
     let mut code = false;
     let push = |mut s: usize, mut e: usize, out: &mut Vec<(usize, usize)>| {
+        let from = s;
         while s < e && space(t[s]) {
             s += 1;
+        }
+        if s == e {
+            s = e.min(from + 1); // 空格子：光标停在一个空格之后，填完两边都有空格
+            e = s;
         }
         while e > s && space(t[e - 1]) {
             e -= 1;

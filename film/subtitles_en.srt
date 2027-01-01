@@ -1,0 +1,63 @@
+1
+00:00:00,125 --> 00:00:04,125
+Ideas come fast. They leave faster.
+
+2
+00:00:04,250 --> 00:00:09,000
+In any app, press ⌥⌘N.
+
+3
+00:00:09,125 --> 00:00:14,000
+Not done? Esc keeps your draft.
+
+4
+00:00:14,125 --> 00:00:19,000
+⌘Return files it in today’s journal.
+
+5
+00:00:19,125 --> 00:00:25,000
+Type Markdown. It takes shape.
+
+6
+00:00:25,125 --> 00:00:30,000
+Symbols show only where your caret is.
+
+7
+00:00:30,125 --> 00:00:36,000
+Lists, tables and code, on one page.
+
+8
+00:00:36,125 --> 00:00:41,000
+Select the lines. Press ⇧⌘L.
+
+9
+00:00:41,125 --> 00:00:46,000
+A caret on every line. Press →, keep typing.
+
+10
+00:00:46,125 --> 00:00:52,000
+Type once. It lands on every line.
+
+11
+00:00:52,125 --> 00:00:57,000
+⌘P finds a note by name.
+
+12
+00:00:57,125 --> 00:01:01,875
+Only remember a word? Press ⇧⌘F.
+
+13
+00:01:02,125 --> 00:01:10,000
+Four themes, one click.
+
+14
+00:01:10,125 --> 00:01:15,875
+Every note is a plain .md file in your folder.
+
+15
+00:01:16,000 --> 00:01:20,000
+No network. No account.
+
+16
+00:01:20,250 --> 00:01:26,000
+The next one is yours.

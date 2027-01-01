@@ -4,6 +4,10 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+[![86-second tour](film/poster.jpg)](docs/film.mp4)
+
+*Click for an 86-second tour. It also plays the first time you open the app, and stays in the Help menu.*
+
 ![Main window](docs/main.png)
 
 Built with Swift and Rust, with its own editor and live Markdown rendering. No third-party libraries, no web view, no network access, no accounts, no analytics. Notes are plain `.md` files in a folder you own, `~/InspireAnything` by default; change it in Settings.
@@ -23,7 +27,7 @@ Built with Swift and Rust, with its own editor and live Markdown rendering. No t
 
 | Keys | Action |
 |:--|:--|
-| ⇧⌘L | Split the selection into lines, then → goes to each line end |
+| ⇧⌘L | Put a caret at the end of every selected line; press → to keep typing |
 | ⌘D / ⌃⌘G | Select the next match / every match |
 | ⌃⇧↑ / ⌃⇧↓ | Add a caret above / below |
 | ⌥ drag, ⌘ click | Column selection, add a caret |
@@ -42,15 +46,16 @@ Built with Swift and Rust, with its own editor and live Markdown rendering. No t
 
 ## Measured
 
-Apple M5, macOS 26.5, 2026-12-31:
+Apple M5, macOS 26.5, 2027-01-01:
 
 | Item | Result |
 |:--|:--|
-| App / DMG | 1.8 MB / 1.1 MB |
+| App / DMG | 4.4 MB / 3.2 MB, of which the tour video is 2.8 MB |
 | Launch to first window | about 0.22 s |
 | Memory, just launched, menu bar only | about 14 MB |
 | Memory, main window open | 43–49 MB |
-| Memory, after closing the main window | 30–41 MB |
+| Memory, after closing the main window | about 28 MB; 46–49 MB if you used settings, find and search |
+| Memory, after closing the tour video | about 39 MB |
 | Opening a 10 MB document | about 0.1 s to first screen |
 | Typing in the middle of it, including layout and drawing | about 1.2 ms per character on average |
 
@@ -65,6 +70,7 @@ You need the Xcode command line tools and Rust.
 ```bash
 Scripts/build.sh          # app and DMG
 Scripts/test.sh           # automated checks; renders go to build/shots
+film/build.sh             # re-renders the tour video; needs Node, ffmpeg and the Lemo-Opuscar library
 Scripts/probe.sh          # drives the real app and measures memory; takes over the foreground briefly
 ```
 

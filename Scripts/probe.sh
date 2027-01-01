@@ -1,6 +1,6 @@
 #!/bin/bash
 # 真机探针：把应用以独立的 bundle id 和临时文稿目录启动，走一遍快捷键并量内存。会短暂占用前台约 20 秒。
-# 先跑 build.sh --app。PROBE_TAIL=1 只查窗口开合与速记，PROBE_LIGHT=1 只量内存。
+# 先跑 build.sh --app。PROBE_TAIL=1 只查窗口开合与速记，PROBE_LIGHT=1 只量内存，PROBE_NOSHOT=1 不截图（截图本身会占约 20 MB）。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -14,7 +14,7 @@ xcrun swiftc -swift-version 5 -O -whole-module-optimization -D PROBE -target arm
 codesign --force --sign - "$P" 2>/dev/null
 defaults delete com.serenbuild.InspireAnything.probe >/dev/null 2>&1 || true
 # -g 在后台启动，才能验证速记窗不抢前台
-open -g -n "$P" --env PROBE_DIR="$PWD" ${PROBE_TRACE:+--env PROBE_TRACE=1} ${PROBE_LIGHT:+--env PROBE_LIGHT=1} ${PROBE_TAIL:+--env PROBE_TAIL=1} ${PROBE_MALLOC:+--env MallocStackLogging=1} --args -library "$T/lib"
+open -g -n "$P" --env PROBE_DIR="$PWD" ${PROBE_TRACE:+--env PROBE_TRACE=1} ${PROBE_LIGHT:+--env PROBE_LIGHT=1} ${PROBE_NOSHOT:+--env PROBE_NOSHOT=1} ${PROBE_TAIL:+--env PROBE_TAIL=1} ${PROBE_MALLOC:+--env MallocStackLogging=1} --args -library "$T/lib"
 k=0
 for _ in $(seq 1 180); do
     sleep 0.25

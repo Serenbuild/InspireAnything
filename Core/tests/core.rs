@@ -214,6 +214,11 @@ fn table_tab() {
     e.tab(false);
     e.tab(false);
     assert_eq!(text(&mut e), "| a | b |\n|---|---|\n| 1 | 2 |\n|  |  |");
+    for cell in ["3", "4"] {
+        e.insert(&u(cell), false);
+        e.tab(false);
+    }
+    assert!(text(&mut e).contains("\n| 3 | 4 |\n"), "空格子填完两边都有空格");
 }
 
 #[test]

@@ -6,12 +6,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private(set) lazy var capture: Capture = { captureMade = true; return Capture() }()
     private var captureMade = false
     private var prefs: Settings?
+    private var guide: Guide?
     private var item: NSStatusItem?
     private var opened = false
 
     func applicationWillFinishLaunching(_: Notification) { rebuild() }
     func applicationDidFinishLaunching(_: Notification) {
-        prepare()
+        let first = prepare()
         let bar = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let image = NSImage(size: CGSize(width: 18, height: 18), flipped: false) { r in Mark.draw(r.insetBy(dx: -1, dy: -1), .black, .black, flipped: false, weight: 0.95); return true }
         image.isTemplate = true
@@ -30,19 +31,20 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NSApp.setActivationPolicy(.accessory)
         Task { @MainActor in await Probe.run() }
         #else
-        if login { NSApp.setActivationPolicy(.accessory) } else if !opened { showDesk(nil) }
+        if login { NSApp.setActivationPolicy(.accessory) } else if !opened { showDesk(nil); if first { film(nil) } }
         #endif
     }
     /// 第一次使用：建好文稿文件夹，放一篇说明。
-    private func prepare() {
+    private func prepare() -> Bool {
         let root = Prefs.library, fm = FileManager.default
-        guard !fm.fileExists(atPath: root.path) else { return }
+        guard !fm.fileExists(atPath: root.path) else { return false }
         do {
             try fm.createDirectory(at: root, withIntermediateDirectories: true)
             let u = root.appendingPathComponent(L("欢迎", "Welcome") + ".md")
             try Document.write(Data(Library.welcome.utf8), to: u)
             Prefs.store.set(u.path, forKey: "lastNote")
         } catch { alert(L("建不了文稿文件夹", "Can’t create the notes folder"), error.localizedDescription, [L("好", "OK")], in: nil) }
+        return true
     }
     @objc func showDesk(_: Any?) {
         if desk == nil {
@@ -66,14 +68,23 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
             self.desk = nil
             self.trim()
-            if self.prefs == nil { NSApp.setActivationPolicy(.accessory) }
+            if self.prefs == nil, self.guide == nil { NSApp.setActivationPolicy(.accessory) }
         }
     }
     func settingsClosed() {
         DispatchQueue.main.async {
             self.prefs?.window.contentView = nil
             self.prefs = nil
-            if self.desk == nil { NSApp.setActivationPolicy(.accessory); self.trim() }
+            if self.desk == nil, self.guide == nil { NSApp.setActivationPolicy(.accessory); self.trim() }
+        }
+    }
+    private func guideClosed() {
+        DispatchQueue.main.async {
+            self.guide?.window.contentView = nil
+            self.guide?.window.setFrame(CGRect(x: 0, y: 0, width: 1, height: 1), display: false) // 窗口的画面缓存马上释放
+            self.guide = nil
+            if let desk = self.desk { desk.window.makeKeyAndOrderFront(nil); desk.focus() }
+            else if self.prefs == nil { NSApp.setActivationPolicy(.accessory); self.trim() }
         }
     }
     /// 只剩菜单栏时把空闲内存还给系统。
@@ -130,6 +141,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if prefs == nil { prefs = Settings() }
         NSApp.activate(ignoringOtherApps: true)
         prefs?.window.makeKeyAndOrderFront(nil)
+    }
+    @objc func film(_: Any?) {
+        if guide == nil { guide = Guide(Film()) { [unowned self] in self.guideClosed() } }
+        guard let guide else { return NSSound.beep() }
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        guide.show()
     }
     @objc func skin(_ i: NSMenuItem) { Theme.skin = Skin.allCases[i.tag] }
     func validateMenuItem(_ i: NSMenuItem) -> Bool {
@@ -251,6 +269,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         menu(L("窗口", "Window")) { m in
             add(m, "InspireAnything", #selector(showDesk(_:)), "1", [.command, .option])
             add(m, L("最小化", "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m", mine: false)
+        }
+        menu(L("帮助", "Help")) { m in
+            add(m, L("上手短片", "Getting Started Video"), #selector(film(_:)))
+            NSApp.helpMenu = m // 系统会在这里放一个搜索框，能直接搜菜单项
         }
         NSApp.mainMenu = main
         let m = NSMenu()
